@@ -36,13 +36,26 @@ flowchart LR
     RTC <-->|P2P DTLS-SRTP| RTC
 ```
 
+## Database & Signaling Overview
+
+### Multi-Schema Database Layout (PostgreSQL + Prisma)
+- **Domain Isolation:** Separates authentication/sessions, real-time messaging/conversations, social graph/posts, and operational metadata across dedicated PostgreSQL schemas managed via multi-schema Prisma ORM on Supabase.
+- **Validation & Access Control:** Every API mutation passes through **Zod v4** runtime schema validation and **NextAuth v4** session checks before touching Prisma.
+- **Hot-Path Caching & Rate Limiting:** **Upstash Redis** sits in front of high-frequency endpoints to enforce per-user rate limits, cache hot reads, and shield PostgreSQL from burst traffic.
+- **Bandwidth Optimization:** **RFC 9110 ETag** middleware returns `304 Not Modified` on unchanged payloads across Web, PWA, and Electron clients.
+
+### Signaling & Call Lifecycle (WSS MQTT + WebRTC)
+- **Polite-Peer Glare Resolution:** Assigns deterministic polite/impolite roles during simultaneous WebRTC SDP offer/answer collisions so calls never stall in incompatible ICE states.
+- **Dead-Peer Lease Eviction:** Clients maintain expiring presence/session leases over **WSS MQTT**; disconnected peers are evicted automatically rather than leaving zombie call state.
+- **HTTPS Relay Fallback:** When strict corporate NATs or firewalls block direct signaling or P2P media paths, traffic falls back gracefully over HTTPS relays.
+
 ## Key Engineering Highlights
 
-- **Polite-Peer Glare Resolution (WebRTC):** Implements deterministic offer/answer collision handling so simultaneous call initiations or renegotiations resolve cleanly without stuck ICE states.
-- **Dead-Peer Lease Eviction (WSS MQTT):** Uses expiring peer leases over WSS MQTT signaling to detect dropped clients and evict stale presence/call state automatically, backed by HTTPS relay fallbacks for restrictive networks.
-- **Multi-Schema Prisma ORM & PostgreSQL (Supabase):** Separates messaging, social, auth, and operational concerns across PostgreSQL schemas with strict Zod v4 runtime validation and NextAuth v4 session enforcement.
-- **Upstash Redis Rate Limiting & Caching:** Protects API routes from abuse and lowers database read latency for high-frequency messaging and presence checks.
-- **RFC 9110 ETag Edge Caching (`304 Not Modified`):** Eliminates redundant payload transfers on unchanged resources across Web, PWA, and Electron clients.
+- **Polite-Peer Glare Resolution (WebRTC):** Deterministic offer/answer collision handling keeps simultaneous call initiations and renegotiations reliable.
+- **Dead-Peer Lease Eviction (WSS MQTT):** Expiring leases detect dropped clients and clean up stale presence/call state automatically.
+- **Multi-Schema Prisma ORM & PostgreSQL (Supabase):** Clean separation of concerns across schemas with strict Zod v4 validation and NextAuth v4 enforcement.
+- **Upstash Redis Rate Limiting & Caching:** Protects API routes and reduces database latency under burst load.
+- **RFC 9110 ETag Edge Caching (`304 Not Modified`):** Eliminates redundant payload transfers across Web, PWA, and Electron clients.
 - **Standalone Electron Windows Builds:** Packages the same Next.js client into a desktop app with native system-tray alerts and background notifications.
 
 ## Tech Stack
